@@ -1,60 +1,91 @@
-const $=s=>document.querySelector(s),nav=$('nav'),menu=$('.menu'),calc=$('#calc'),order=$('#order'),viewer=$('#viewer')
-menu.onclick=()=>menu.setAttribute('aria-expanded',nav.classList.toggle('open'))
-nav.onclick=()=>{nav.classList.remove('open');menu.setAttribute('aria-expanded','false')}
-const rates=[['Укладка плитки',30,'M3 3h15v15H3zM22 3h15v15H22zM3 22h15v15H3zM22 22h15v15H22zM26 32l6-6'],
-['Штукатурка',6,'M4 23 25 2l12 12-21 21H4zM10 22l14-14M19 23l10 10M26 30l4-4 8 8-4 4z'],
-['Малярные работы',3.5,'M4 5h26v11H4zM30 10h6v10l-18 4v4M15 28h6v10h-6zM9 8v5'],
-['Напольные покрытия',10,'M2 14 20 4l18 10-18 10zM2 20l18 10 18-10M2 26l18 10 18-10M8 17l18-10M14 21l18-10'],
-['Стяжка пола',18],['Штукатурка по маякам',15],['Работы с гипсокартоном',16],['Покраска стен и потолков',3]]
-const fmt=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:2})
-$('.cards').innerHTML=rates.slice(0,4).map(([name,price,path],i)=>'<button class="card" onclick="calculate('+i+')"><span class="between"><svg viewBox="0 0 40 40"><path d="'+path+'"/></svg><span class="plus">+</span></span><strong>'+name+'</strong><small>от '+fmt(price)+' руб. / м²</small></button>').join('')
-const heading=t=>'<div class="between"><h3>'+t+'</h3><button class="close" aria-label="Закрыть" onclick="this.closest(\'dialog\').close()">×</button></div>'
-rates[1][0]='Штукатурка без маяков'
-calc.innerHTML=heading('Стоимость ремонта')+'<p class="muted">Отметьте работы и укажите площадь каждой поверхности. Цены указаны без материалов.</p>'+rates.map(([n,p],i)=>'<div class="line"><label><input type="checkbox"><span>'+n+'<small>от '+fmt(p)+' руб. / м²</small></span></label><input aria-label="'+n+', площадь" type="number" min="0.01" max="99999" step="0.01" required disabled placeholder="0"> м²</div>').join('')+'<p>Сантехника — от 35 руб. Стоимость уточняется отдельно и в сумму не входит.</p><div class="between total"><strong aria-live="polite"></strong><button class="btn">К заявке</button></div>'
-const lines=[...calc.querySelectorAll('.line')]
-let estimate=''
-function update(){
-let total=0,items=[]
-lines.forEach((line,i)=>{
-const [check,area]=line.querySelectorAll('input')
-area.disabled=!check.checked
-if(check.checked&&area.validity.valid){
-let cost=Math.round(area.value*rates[i][1]*100)/100
-total+=cost
-items.push(rates[i][0]+' — '+fmt(+area.value)+' м², от '+fmt(cost)+' руб.')
+'use strict';
+const $=s=>document.querySelector(s)
+const menu=$('#menu'),links=$('#links')
+function toggle(on){links.classList.toggle('open',on);menu.setAttribute('aria-expanded',String(on))}
+menu.onclick=()=>toggle(!links.classList.contains('open'))
+document.addEventListener('click',e=>{if(!menu.contains(e.target))toggle(false)})
+document.addEventListener('keydown',e=>{if(e.key==='Escape')toggle(false)})
+const projects=[
+['Санузел с душевой','7025e276','06d93fb0','5d4ede35'],
+['Ванная комната','c83d2e8b','760b2005','b113cba9'],
+['Отделка лоджии','9880a888','f9519569'],
+['Плитка под дерево','45034c8c','d447702a']]
+const imagePath=id=>'img/'+id+'.jpg'
+const viewer=$('#viewer'),photo=$('#photo')
+let album=0,index=0,startX
+function display(i){
+ const [title,...ids]=projects[album]
+ index=(i+ids.length)%ids.length
+ photo.src=imagePath(ids[index])
+ photo.alt=title+' — фото '+(index+1)
+ $('#caption').textContent=title
+ $('#counter').textContent=(index+1)+' / '+ids.length
 }
+projects.forEach(([title,...ids],i)=>{
+ const btn=document.createElement('button')
+ btn.innerHTML='<img loading="lazy" alt="" src="'+imagePath(ids[0])+'">'+title+'<small>'+ids.length+' фото</small>'
+ btn.onclick=()=>{album=i;display(0);viewer.showModal()}
+ $('#gallery').append(btn)
 })
-$('.total strong').textContent='От '+fmt(total)+' руб.'
-estimate=items.length?items.join('\n')+'\nИтого от '+fmt(total)+' руб.':''
+$('#prev').onclick=()=>display(index-1)
+$('#next').onclick=()=>display(index+1)
+viewer.onkeydown=e=>{if(e.key==='ArrowRight')display(index+1);if(e.key==='ArrowLeft')display(index-1)}
+photo.ontouchstart=e=>startX=e.touches[0].clientX
+photo.ontouchend=e=>{const diff=e.changedTouches[0].clientX-startX;if(Math.abs(diff)>60)display(index-Math.sign(diff))}
+document.querySelectorAll('dialog').forEach(d=>{
+ d.querySelector('.close').onclick=()=>d.close()
+ d.addEventListener('click',e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()})
+})
+const form=$('#request'),fields=form.elements,review=$('#review'),share=$('#share'),msg=$('#message'),statusLine=$('#status'),error=$('#error')
+let files=[],data,urls=[]
+function draw(){
+ urls.forEach(u=>URL.revokeObjectURL(u));urls=[]
+ $('#thumbs').replaceChildren()
+ files.forEach((f,i)=>{
+ const b=document.createElement('button'),img=new Image(),del=document.createElement('span')
+ b.type='button';b.setAttribute('aria-label','Убрать фото '+(i+1))
+ img.alt='Фото '+(i+1);img.src=URL.createObjectURL(f);urls.push(img.src)
+ del.textContent='×';b.append(img,del)
+ b.onclick=()=>{files.splice(i,1);error.textContent='';draw()}
+ $('#thumbs').append(b)
+ })
+ $('#limit').textContent=files.length?'Выбрано '+files.length+' из 5 · '+(files.reduce((s,f)=>s+f.size,0)/1048576).toFixed(1)+' МБ из 20':'До 5 фотографий, всего до 20 МБ'
 }
-calc.oninput=update
-function calculate(i){
-if(i!==undefined)lines[i].querySelector('input').checked=true
-update();calc.showModal();calc.scrollTop=0
+function fileError(list){
+ if(list.length>5)return 'Можно прикрепить до 5 фотографий.'
+ if(list.some(f=>!/^image\/(jpeg|png|webp|heic|heif)$/i.test(f.type)))return 'Выберите фото в формате JPG, PNG, WebP или HEIC.'
+ if(list.reduce((s,f)=>s+f.size,0)>20*1024*1024)return 'Фотографии вместе должны занимать до 20 МБ.'
+ return ''
 }
-$('.total button').onclick=()=>{
-for(let a of calc.querySelectorAll('input[type=number]'))if(!a.reportValidity())return
-requestForm(estimate)
+fields.pics.onchange=()=>{
+ const next=files.concat(Array.from(fields.pics.files))
+ fields.pics.value=''
+ error.textContent=fileError(next)
+ if(!error.textContent){files=next;draw()}
 }
-function requestForm(summary=''){
-order.innerHTML=heading(summary?'Заявка на ремонт':'Обратный звонок')+'<p class="muted">Тестовая форма. Заявку можно скачать, данные мастеру не отправляются.</p><form><label>Ваше имя<input name="person" maxlength="70" required pattern=".*\\S.*"></label><label>Телефон<input type="tel" name="phone" placeholder="+375" maxlength="24" required></label><label>Какие работы нужны?<textarea name="note" rows="4" maxlength="2000"></textarea></label><button class="btn">Скачать заявку</button></form>'
-const f=order.querySelector('form')
-f.note.value=summary
-f.phone.oninput=()=>f.phone.setCustomValidity('')
-f.onsubmit=e=>{
-e.preventDefault()
-if(!/^\+?[\d ()-]+$/.test(f.phone.value)||!/^\d{7,15}$/.test(f.phone.value.replace(/\D/g,''))){f.phone.setCustomValidity('Проверьте номер телефона');f.phone.reportValidity();return}
-let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeffЗаявка на ремонт\n',f.person.value,'\n',f.phone.value,'\n',f.note.value],{type:'text/plain;charset=utf-8'}));a.download='Заявка.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+const validPhone=s=>/^\+?[\d ().-]+$/.test(s)&&/^\d{7,15}$/.test(s.replace(/\D/g,''))
+form.onsubmit=e=>{
+ e.preventDefault()
+ error.textContent=''
+ const task=fields.task.value.trim(),town=fields.town.value.trim(),phone=fields.tel.value.trim()
+ if(!task||!town){error.textContent='Опишите работы и укажите населённый пункт.';return}
+ if(!validPhone(phone)){error.textContent='Проверьте номер телефона.';fields.tel.focus();return}
+ msg.value=['Здравствуйте! Хочу договориться о замере.',task,'Место работ — '+town,'Мой телефон — '+phone].join('\n')
+ data={text:msg.value}
+ if(files.length)data.files=files.slice()
+ let supported=false
+ try{supported=!!navigator.share&&(!files.length||!!navigator.canShare?.(data))}catch{}
+ share.hidden=!supported
+ share.textContent=files.length?'Поделиться заявкой и фото ('+files.length+')':'Поделиться заявкой'
+ $('#instructions').textContent=(supported?'Выберите Viber и получателя +375 29 818-86-45. Проверьте вложения и текст перед отправкой. ':'')+'Можно скопировать текст, открыть чат с мастером и вставить сообщение.'+(files.length?' При копировании фото нужно добавить в чате вручную.':'')
+ statusLine.textContent=''
+ review.showModal()
 }
-order.showModal()
+share.onclick=async()=>{
+ try{await navigator.share(data)}
+ catch(e){if(e.name!=='AbortError')statusLine.textContent='Не удалось открыть меню отправки. Скопируйте текст и добавьте фото в чате Viber.'}
 }
-const projects=[['Санузел с душевой','7025e276','06d93fb0','5d4ede35'],['Отделка лоджии','9880a888','f9519569'],['Ванная комната','c83d2e8b','760b2005','b113cba9'],['Плитка под дерево','45034c8c','d447702a']]
-$('.gallery').innerHTML=projects.map(([name,...photos],i)=>'<button onclick="showPhoto('+i+')"><img loading="lazy" src="'+photos[0]+'.png" alt="">'+name+'<small>'+photos.length+' фото</small></button>').join('')
-let current,pos
-function showPhoto(i,j=0){
-let [name,...pics]=projects[i];current=i;pos=(j+pics.length)%pics.length
-viewer.innerHTML=heading(name)+'<img alt="'+name+'" src="'+pics[pos]+'.png"><div class="between"><button aria-label="Предыдущее фото" onclick="showPhoto(current,pos-1)"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>'+(pos+1)+' / '+pics.length+'<button aria-label="Следующее фото" onclick="showPhoto(current,pos+1)"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></div>'
-if(!viewer.open)viewer.showModal()
+$('#copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(msg.value);statusLine.textContent='Текст скопирован. Вставьте его в чат и отправьте.'}
+ catch{msg.focus();msg.select();statusLine.textContent='Текст выделен. Скопируйте его и вставьте в Viber.'}
 }
-viewer.onkeydown=e=>{if(e.key==='ArrowRight')showPhoto(current,pos+1);if(e.key==='ArrowLeft')showPhoto(current,pos-1)}
-document.querySelectorAll('dialog').forEach(d=>d.onclick=e=>{if(e.target===d&&!d.matches(':hover'))d.close()})
