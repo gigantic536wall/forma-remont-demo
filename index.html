@@ -39,6 +39,8 @@
  const id=115261081,key='analytics-'+id;
  if(location.protocol!=='https:'||window['loaded'+id])return;
  window['loaded'+id]=true;
+ const count=()=>fetch('https://nazar-count-536.devotedchair9.chatgpt.site/hit/p81',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',mode:'no-cors',keepalive:true,cache:'no-store'}).catch(()=>{});
+ if(document.prerendering) document.addEventListener('prerenderingchange',count,{once:true});else count();
  let choice;
  try{choice=localStorage.getItem(key)}catch{}
  const start=()=>{
@@ -53,19 +55,19 @@
  const host=document.createElement('div');
  document.body.append(host);
  const root=host.attachShadow({mode:'open'});
- const render=()=>{
-  root.innerHTML='<style>section{position:fixed;z-index:2147483646;left:12px;bottom:12px;width:min(330px,calc(100vw - 56px));padding:15px;background:#fff;color:#19232f;box-shadow:0 3px 24px #0003;border-radius:14px;font:14px/1.45 system-ui;text-align:left}button{background:#203347;color:white;border:0;border-radius:8px;cursor:pointer;font:inherit;padding:8px 13px;margin:10px 6px 0 0}aside{text-align:center;background:white;color:#26394b;font:12px system-ui}aside button{background:none;color:inherit;text-decoration:underline;margin:0}</style>'+(choice?'<aside><button>Настройки аналитики</button></aside>':'<section role="region" aria-label="Аналитика">Разрешить Яндекс Метрике использовать cookie для подсчёта посетителей? Ваш выбор можно изменить внизу страницы.<br><button>Разрешить</button><button>Отказаться</button></section>');
-  root.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
-   if(choice){choice=null;render();return}
-   choice=i?'no':'yes';
-   try{localStorage.setItem(key,choice)}catch{}
-   if(i&&window['started'+id]){location.reload();return}
-   if(!i&&!window['started'+id]){window['started'+id]=true;start()}
-   render();
-  });
- };
- render();
- if(choice==='yes'){window['started'+id]=true;start()}
+ root.innerHTML='<style>footer{padding:10px;text-align:center;background:#fff;color:#354054;font:14px/1.5 system-ui}summary{cursor:pointer;text-decoration:underline;font-size:13px}p{margin:8px auto;max-width:560px}button{background:#203347;color:white;border:0;border-radius:8px;cursor:pointer;font:inherit;padding:8px 13px;margin:4px}</style><footer><details><summary>Настройки аналитики</summary><p>Просмотры этой страницы суммируются по дням без cookie и идентификаторов посетителей. Отдельно можно разрешить Яндекс Метрике использовать cookie для статистики посещений. Выбор сохраняется в этом браузере и его можно изменить.</p><div role="status"></div><button type="button">Разрешить Метрику</button><button type="button">Отказаться</button></details></footer>';
+ const status=root.querySelector("div");
+ const show=()=>status.textContent=choice==="yes"?"Яндекс Метрика включена":"Яндекс Метрика выключена";
+ show();
+ if(choice==="yes")start();
+ root.querySelectorAll("button").forEach((b,i)=>b.onclick=()=>{
+  const old=choice;
+  choice=i?"no":"yes";
+  try{localStorage.setItem(key,choice)}catch{}
+  show();
+  if(i&&old==="yes"){window["disableYaCounter"+id]=true;location.reload()}
+  if(!i&&old!=="yes")start();
+ });
 })();
 </script>
 </body></html>
